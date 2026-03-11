@@ -22,9 +22,9 @@ void ofApp::setup(){
     capturePreview = false;
     captureRecord = false;
 
-    aPlayer.setup(playerType, "a");
-    bPlayer.setup(playerType, "b");
-    cPlayer.setup(playerType, "c");
+    aPlayer.setup("a");
+    bPlayer.setup("b");
+    cPlayer.setup("c");
 
     useShader = false;
     lastTime = 0;
@@ -197,10 +197,31 @@ void ofApp::setFrameSizeFromFile(){
         }
 }
 
-void ofApp::drawPlayerIfPlayingOrPaused(recurVideoPlayer& player){
-  
+void ofApp::drawPlayerIfPlayingOrPaused(videoPlayer& player){
+
     if (player.alpha > 0 && ( player.status == "PLAYING" || player.status == "PAUSED" ) ){
-        player.draw(0, 0, ofGetWidth(), ofGetHeight());
+        // Preserve aspect ratio
+        if(player.isLoaded() && player.getHeight() > 0) {
+            float videoAspect = player.getWidth() / (float)player.getHeight();
+            float screenAspect = ofGetWidth() / (float)ofGetHeight();
+            float w, h, x, y;
+            if(videoAspect > screenAspect) {
+                w = ofGetWidth();
+                h = w / videoAspect;
+                x = 0;
+                y = (ofGetHeight() - h) / 2;
+            } else {
+                h = ofGetHeight();
+                w = h * videoAspect;
+                x = (ofGetWidth() - w) / 2;
+                y = 0;
+            }
+            player.draw(x, y, w, h);
+        } else {
+            // Fallback if dimensions aren't available
+            player.draw(0, 0, ofGetWidth(), ofGetHeight());
+        }
+
         if(useShader && effectInput.size() < 2){
             effectInput.insert(effectInput.begin(), player.getTexture());
             //ofLog() << "player " << player.name << " is texture " << effectInput.size();
@@ -495,7 +516,7 @@ void ofApp::checkPlayerStatuses(){
     if(cIsFinished){updateStatus(cPlayer, "FINISHED");}
 }
 
-void ofApp::updateStatus(recurVideoPlayer& player, string statusValue){
+void ofApp::updateStatus(videoPlayer& player, string statusValue){
     player.status = statusValue;
     sendStringMessage("/player/" + player.name + "/status", statusValue);
     }
