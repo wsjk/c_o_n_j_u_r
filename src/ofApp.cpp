@@ -22,9 +22,9 @@ void ofApp::setup(){
     capturePreview = false;
     captureRecord = false;
 
-    aPlayer.setup("a");
-    bPlayer.setup("b");
-    cPlayer.setup("c");
+    aPlayer.setup(playerType, "a");
+    bPlayer.setup(playerType, "b");
+    cPlayer.setup(playerType, "c");
 
     useShader = false;
     lastTime = 0;
@@ -74,6 +74,11 @@ void ofApp::update(){
     cPlayer.update();
     videoGrabber.update();
 
+    if(stats.tick(ofGetElapsedTimef())){
+        ofLogNotice("performance") << "fps: " << stats.fps << " worst frame ms: " << stats.worstFrameMs
+            << " size: " << ofGetWidth() << "x" << ofGetHeight() << " shaders: " << useShader << " detour: " << isDetour;
+    }
+
     }
 
 //--------------------------------------------------------------
@@ -94,11 +99,11 @@ void ofApp::drawScreen(){
     // if detour mode then only draw effect now if set to input , otherwise draw this in detour meathod
     bool drawEffectShader = useShader && ( !isDetour || effectShaderInput);
     if(drawEffectShader){
-        effectInput = {};
-        drawCaptureAndPlayers();
+        collectEffectInput();
         fbo = applyEffectShaderChain(effectInput);
          }
     else{
+        effectInput.clear();
         fbo.begin();
         drawCaptureAndPlayers();
         fbo.end();
@@ -161,12 +166,35 @@ void ofApp::drawCaptureAndPlayers(){
     drawPlayerIfPlayingOrPaused(aPlayer);
     if (capturePreview){
         videoGrabber.draw(0,0,ofGetWidth(), ofGetHeight());
-        effectInput.insert(effectInput.begin(), videoGrabber.getTexture());
     }
     if(isFeedback){
         out_fbo.draw(0,0,ofGetWidth(), ofGetHeight());
-        effectInput.insert(effectInput.begin(), out_fbo.getTexture());
     }
+}
+
+// the shaders read the source textures directly, so nothing needs drawing here
+void ofApp::collectEffectInput(){
+    effectInput.clear();
+    for(videoPlayer* player : {&cPlayer, &bPlayer, &aPlayer}){
+        if(isPlayerVisible(*player) && effectInput.size() < 2){
+            effectInput.insert(effectInput.begin(), player->getTexture());
+        }
+    }
+    if(capturePreview){ effectInput.insert(effectInput.begin(), videoGrabber.getTexture()); }
+    if(isFeedback){ effectInput.insert(effectInput.begin(), out_fbo.getTexture()); }
+}
+
+bool ofApp::isPlayerVisible(videoPlayer& player){
+    return player.alpha > 0 && ( player.status == "PLAYING" || player.status == "PAUSED" );
+}
+
+void ofApp::setupCapture(){
+    if(videoGrabber.isReady()){ return; }
+    videoGrabber.setup(captureType, ofGetWidth(), ofGetHeight(), framerate);
+    #ifdef TARGET_RASPBERRY_PI
+    // captur asks for a cpu copy of every camera frame, which stalls the gpu and is never used
+    if(videoGrabber.grabberType == "omxGrabber"){ videoGrabber.omxVidGrabber.disablePixels(); }
+    #endif
 }
 
 void ofApp::keyPressed(int key){
@@ -199,7 +227,7 @@ void ofApp::setFrameSizeFromFile(){
 
 void ofApp::drawPlayerIfPlayingOrPaused(videoPlayer& player){
 
-    if (player.alpha > 0 && ( player.status == "PLAYING" || player.status == "PAUSED" ) ){
+    if (isPlayerVisible(player)){
         // Preserve aspect ratio
         if(player.isLoaded() && player.getHeight() > 0) {
             float videoAspect = player.getWidth() / (float)player.getHeight();
@@ -221,11 +249,6 @@ void ofApp::drawPlayerIfPlayingOrPaused(videoPlayer& player){
             // Fallback if dimensions aren't available
             player.draw(0, 0, ofGetWidth(), ofGetHeight());
         }
-
-        if(useShader && effectInput.size() < 2){
-            effectInput.insert(effectInput.begin(), player.getTexture());
-            //ofLog() << "player " << player.name << " is texture " << effectInput.size();
-            }
     }
 }
 
@@ -384,10 +407,7 @@ void ofApp::receiveMessages(){
         else if(m.getAddress() == "/capture/preview/start"){
 
             ofLog(OF_LOG_NOTICE, "the videoGrabber state is " + ofToString(videoGrabber.isReady()) );
-            if (!videoGrabber.isReady()){
-                videoGrabber.setup(captureType, ofGetWidth(), ofGetHeight(), framerate);
-                //videoGrabber.reset();
-                }
+            setupCapture();
             ofLog(OF_LOG_NOTICE, "starting the capture" );
             //videoGrabber.printSensorModesInfo();
             //videoGrabber.PrintSensorModes(videoGrabber.engine.camera);
@@ -406,10 +426,7 @@ void ofApp::receiveMessages(){
             }
 
         else if(m.getAddress() == "/capture/record/start"){
-            if (!videoGrabber.isReady()){
-                videoGrabber.setup(captureType, ofGetWidth(), ofGetHeight(), framerate);
-                //videoGrabber.reset();
-                }
+            setupCapture();
             ofLog(OF_LOG_NOTICE, "starting the capture" );
             ofLog(OF_LOG_NOTICE, "starting record" );
                 videoGrabber.startRecording();

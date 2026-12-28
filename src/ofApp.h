@@ -8,6 +8,7 @@
 #include "captur.h"
 #include "detour.h"
 #include "conjur.h"
+#include "frameStats.h"
 
 class ofApp : public ofBaseApp{
 	public:
@@ -26,7 +27,9 @@ class ofApp : public ofBaseApp{
         ofFbo applyEffectShaderChain(vector<ofTexture> effectInput);
         void drawPlayerIfPlayingOrPaused(videoPlayer& player);
         void updateStatus(videoPlayer& player, string statusValue);
-        void setupCapture(string captureType);
+        void collectEffectInput();
+        bool isPlayerVisible(videoPlayer& player);
+        void setupCapture();
 
     ofxOscReceiver receiver;
     ofxOscSender sender;
@@ -52,6 +55,7 @@ class ofApp : public ofBaseApp{
 
     bool useShader;
     int lastTime;
+    frameStats stats;
     // === detour demo
     bool isDetour;
     bool isDetourDelay;
@@ -61,6 +65,7 @@ class ofApp : public ofBaseApp{
 // === detour demo
     void sendDetourMessage(int position, int start, int end, int size, float speed, float mix, bool memory_full );
     void detourUpdate();
+    conjur mixShader;
     conjur effectShader0;
     conjur effectShader1;
     conjur effectShader2;

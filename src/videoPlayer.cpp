@@ -1,83 +1,67 @@
 #include "videoPlayer.h"
+#include "playbackSpeed.h"
 
-void videoPlayer::setup(string nameValue){
-    name = nameValue;
-    status = "EMPTY";
-    alpha = 255;
-    end = 1;
-    start = 0;
-    speed = 1;
+bool videoPlayer::isOmx(){
+    #ifdef TARGET_RASPBERRY_PI
+    return type == "ofxomxplayer";
+    #else
+    return false;
+    #endif
+}
+
+void videoPlayer::setup(string playerType, string nameValue){
+    recurVideoPlayer::setup(playerType, nameValue);
+    #ifdef TARGET_RASPBERRY_PI
+    if(isOmx()){ omxPlayer.engine.speeds = playbackSpeed::table(); }
+    #endif
 }
 
 void videoPlayer::loadPlayer(string pathValue, float startValue, float endValue, float speedValue){
-    loadAsync(pathValue); 
-    start = startValue;
-    end = endValue;
-    speed = speedValue;
+    speedPending = false;
+    recurVideoPlayer::loadPlayer(pathValue, startValue, endValue, speedValue);
 }
+
 void videoPlayer::playPlayer(){
-        setPaused(false);
-        alpha = 255;    
+    recurVideoPlayer::playPlayer();
+    if(speedPending){ applyOmxSpeed(); }
 }
-void videoPlayer::pausePlayer(){
-        setPaused(true);
-}
+
 void videoPlayer::setSpeedTo(float speedValue){
-        if(speedValue == 0){ speed = 0.001;}
-        else{speed = speedValue;}
-        setSpeed(speed);
-        ofLog(OF_LOG_NOTICE, "the player speed is " + ofToString(getSpeed()) + "but it should be " + ofToString(speed));   
-}
-void videoPlayer::quitPlayer(){
-            //stop();
-            //close();
-}
-bool videoPlayer::ifLoading(){
-        if(isLoaded()){
-    if( status == "LOADING"){
-
-    //get begin point based on direction
-            //float beginPoint = start;
-            //if(speed < 0 ){
-            //    beginPoint = end;
-               // }
-            //firstFrame();
-            setPaused(false);
-            ofLog(OF_LOG_NOTICE, "the playing position is " + ofToString(getPosition()));
-            
-            if(getPosition() > 0  && getPosition() < 100){
-                setPaused(true);
-                //ofLog(OF_LOG_NOTICE, "the playing frame is " + ofToString(getCurrentFrame()));
-
-                if(start != 0){setPosition(start);}
-                ofLog(OF_LOG_NOTICE, "the position is " + ofToString(getPosition()) + "it should be " + ofToString(start));
-                //aPlayer.setSpeed(aSpeed);
-                //updateStatus("a", "LOADED");
-                return true;
-                }
-            }
-        }
-return false;
-}
-bool videoPlayer::ifPlaying(){
-    if(status == "PLAYING"){
-        //get end point based on direction
-        //if(getSpeed() != speed ){setSpeed(speed);}
-          
-        bool isAtEndPoint;
-        //if(speed >= 0){
-            isAtEndPoint = getPosition() > end || getCurrentFrame() > getTotalNumFrames() - 5;
-        //    }
-        //else{
-            //isAtEndPoint = getPosition() < start || getCurrentFrame() < 5;
-            //}
-        if(isAtEndPoint){
-            setPaused(true);
-            return true;
-            //updateStatus("a", "FINISHED");
-            }
-        }
-return false;
+    if(!isOmx()){
+        speed = (speedValue == 0) ? 0.001 : speedValue;
+        ofPlayer.setSpeed(speed);
+        return;
+    }
+    if(speedValue < 0){
+        ofLogWarning() << "ofxomxplayer can not play in reverse, keeping speed at " << speed;
+        return;
+    }
+    speed = speedValue;
+    // changing the speed restarts the omx clock, so a paused player has to wait
+    if(status == "PLAYING"){ applyOmxSpeed(); }
+    else{ speedPending = true; }
 }
 
+void videoPlayer::applyOmxSpeed(){
+    speedPending = false;
+    #ifdef TARGET_RASPBERRY_PI
+    omxPlayer.engine.lock();
+    omxPlayer.engine.currentSpeed = playbackSpeed::closestIndex(omxPlayer.engine.speeds, speed);
+    omxPlayer.engine.SetSpeed();
+    omxPlayer.engine.unlock();
+    #endif
+}
 
+int videoPlayer::getWidth(){
+    #ifdef TARGET_RASPBERRY_PI
+    if(isOmx()){ return omxPlayer.getWidth(); }
+    #endif
+    return ofPlayer.getWidth();
+}
+
+int videoPlayer::getHeight(){
+    #ifdef TARGET_RASPBERRY_PI
+    if(isOmx()){ return omxPlayer.getHeight(); }
+    #endif
+    return ofPlayer.getHeight();
+}
