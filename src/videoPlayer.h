@@ -1,24 +1,27 @@
 #pragma once
 
 #include "ofMain.h"
-#include "ofVideoPlayer.h"
+#include "recurVideoPlayer.h"
 
-class videoPlayer : public ofVideoPlayer {
+// The playerType setting picks the backend: "ofxomxplayer" decodes straight into a
+// gpu texture, anything else uses ofVideoPlayer (gstreamer, via system memory).
+class videoPlayer : public recurVideoPlayer {
 
     public:
-        void setup(string nameValue);
+        void setup(string playerType, string nameValue);
         void loadPlayer(string path, float start, float end, float speed);
         void playPlayer();
-        void pausePlayer();
         void setSpeedTo(float speedValue);
-        void quitPlayer();
         bool ifLoading();
         bool ifPlaying();
+        float getPosition();
+        void setPosition(float pos);
+        int getWidth();
+        int getHeight();
 
-        int alpha;
-        float start;
-        float end;
-        float speed;
-        string status;
-        string name;
+    private:
+        bool isOmx();
+        void applyOmxSpeed();
+        float omxDuration();
+        bool speedPending = false;
 };
