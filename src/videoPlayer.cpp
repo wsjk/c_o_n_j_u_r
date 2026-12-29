@@ -2,6 +2,20 @@
 #include "playbackSpeed.h"
 #include "clipTiming.h"
 
+#ifdef TARGET_RASPBERRY_PI
+// the reader keeps the open file to itself, but only the file knows where its keyframes are
+struct readerFile : OMXReader {
+    static AVFormatContext* of(OMXReader& reader){ return reader.*(&readerFile::m_pFormatContext); }
+};
+
+static float keyframeSeconds(AVStream* stream, float seconds, int direction){
+    int index = av_index_search_timestamp(stream, seconds / av_q2d(stream->time_base), direction);
+    if(index < 0){ return -1; }
+    // the first keyframe can be stamped slightly before 0
+    return std::max(0.0, stream->index_entries[index].timestamp * av_q2d(stream->time_base));
+}
+#endif
+
 bool videoPlayer::isOmx(){
     #ifdef TARGET_RASPBERRY_PI
     return type == "ofxomxplayer";
@@ -63,9 +77,13 @@ float videoPlayer::omxDuration(){
 }
 
 bool videoPlayer::ifLoading(){
+    if(!isOmx()){ return recurVideoPlayer::ifLoading(); }
+    // its own seek to the start point can freeze the clip, so hide the start point from it
+    float startPoint = start;
+    start = 0;
     bool isNowLoaded = recurVideoPlayer::ifLoading();
-    // repeat the seek to the start point with exact timing
-    if(isNowLoaded && isOmx() && start != 0){ setPosition(start); }
+    start = startPoint;
+    if(isNowLoaded && start != 0){ setPosition(start); }
     return isNowLoaded;
 }
 
@@ -87,8 +105,17 @@ float videoPlayer::getPosition(){
 void videoPlayer::setPosition(float pos){
     #ifdef TARGET_RASPBERRY_PI
     if(isOmx()){
+        float now = omxPlayer.getMediaTime();
+        float target = pos * omxDuration();
+        AVFormatContext* file = readerFile::of(omxPlayer.engine.m_omx_reader);
+        int videoStream = file ? av_find_default_stream_index(file) : -1;
+        if(videoStream >= 0){
+            AVStream* stream = file->streams[videoStream];
+            target = clipTiming::seekTarget(now, target, keyframeSeconds(stream, target, AVSEEK_FLAG_BACKWARD),
+                                            keyframeSeconds(stream, target, 0), end * omxDuration());
+        }
         omxPlayer.engine.lock();
-        omxPlayer.engine.m_incr = pos * omxDuration() - omxPlayer.getMediaTime();
+        omxPlayer.engine.m_incr = target - now;
         omxPlayer.engine.unlock();
         return;
     }

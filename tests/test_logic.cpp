@@ -61,6 +61,18 @@ static void testNtscClipReachesItsEnd(){
     assert(clipTiming::isAtEnd(0.51, 0.5, frames)); // clip with its own end point
 }
 
+static void testSeeksLandOnTheNearestKeyframe(){
+    using clipTiming::seekTarget;
+    assert(std::fabs(seekTarget(0, 20.7, 20, -1, 28) - 19.9) < 0.001); // past the last keyframe
+    assert(std::fabs(seekTarget(0, 19, 10, 20, 28) - 19.9) < 0.001);
+    assert(std::fabs(seekTarget(0, 12, 10, 20, 28) - 9.9) < 0.001);
+    assert(std::fabs(seekTarget(0, 19, 10, 20, 19.5) - 9.9) < 0.001); // the closer one is after the end point
+    assert(std::fabs(seekTarget(21.6, 22, 20, -1, 28) - 20.1) < 0.001); // backwards
+    assert(std::fabs(seekTarget(20.1, 20.2, 20, -1, 28) - 20.05) < 0.001); // stays behind now
+    assert(std::fabs(seekTarget(0.2, 2, 0, 10, 28) - 0.1) < 0.001);
+    assert(seekTarget(0, 5, -1, -1, 28) == 5); // unknown keyframes
+}
+
 static void testUnknownLengthNeverFinishes(){
     assert(clipTiming::durationSeconds(0, 30, 1) == 0);
     assert(clipTiming::position(5, 0) == 0);
@@ -70,6 +82,7 @@ static void testUnknownLengthNeverFinishes(){
 int main(){
     testNtscClipReachesItsEnd();
     testUnknownLengthNeverFinishes();
+    testSeeksLandOnTheNearestKeyframe();
     testEveryRecurSpeedIsAvailable();
     testSpeedTableSuitsOmxPlayer();
     testOutOfRangeSpeedsUseTheNearest();
