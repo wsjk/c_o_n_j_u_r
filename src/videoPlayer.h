@@ -12,11 +12,16 @@ class videoPlayer : public recurVideoPlayer {
         void loadPlayer(string path, float start, float end, float speed);
         void playPlayer();
         void setSpeedTo(float speedValue);
+        bool ifLoading();
+        bool ifPlaying();
+        float getPosition();
+        void setPosition(float pos);
         int getWidth();
         int getHeight();
 
     private:
         bool isOmx();
         void applyOmxSpeed();
+        float omxDuration();
         bool speedPending = false;
 };

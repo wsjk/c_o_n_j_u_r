@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "../src/clipTiming.h"
 #include "../src/frameStats.h"
 #include "../src/playbackSpeed.h"
 
@@ -50,7 +51,25 @@ static void testFrameStats(){
     assert(reports == 2);
 }
 
+static void testNtscClipReachesItsEnd(){
+    int frames = 381; // 12.7 s at 29.97 fps
+    float duration = clipTiming::durationSeconds(frames, 30000, 1001);
+    assert(std::fabs(duration - 12.7127) < 0.001);
+    assert(std::fabs(clipTiming::position(duration / 2, duration) - 0.5) < 0.001);
+    assert(!clipTiming::isAtEnd(clipTiming::position(duration - 0.3, duration), 1, frames));
+    assert(clipTiming::isAtEnd(clipTiming::position(duration - 0.1, duration), 1, frames));
+    assert(clipTiming::isAtEnd(0.51, 0.5, frames)); // clip with its own end point
+}
+
+static void testUnknownLengthNeverFinishes(){
+    assert(clipTiming::durationSeconds(0, 30, 1) == 0);
+    assert(clipTiming::position(5, 0) == 0);
+    assert(!clipTiming::isAtEnd(0, 1, 0));
+}
+
 int main(){
+    testNtscClipReachesItsEnd();
+    testUnknownLengthNeverFinishes();
     testEveryRecurSpeedIsAvailable();
     testSpeedTableSuitsOmxPlayer();
     testOutOfRangeSpeedsUseTheNearest();

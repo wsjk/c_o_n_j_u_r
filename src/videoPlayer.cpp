@@ -1,5 +1,6 @@
 #include "videoPlayer.h"
 #include "playbackSpeed.h"
+#include "clipTiming.h"
 
 bool videoPlayer::isOmx(){
     #ifdef TARGET_RASPBERRY_PI
@@ -50,6 +51,49 @@ void videoPlayer::applyOmxSpeed(){
     omxPlayer.engine.SetSpeed();
     omxPlayer.engine.unlock();
     #endif
+}
+
+float videoPlayer::omxDuration(){
+    #ifdef TARGET_RASPBERRY_PI
+    auto& hints = omxPlayer.engine.m_config_video.hints;
+    return clipTiming::durationSeconds(omxPlayer.getTotalNumFrames(), hints.fpsrate, hints.fpsscale);
+    #else
+    return 0;
+    #endif
+}
+
+bool videoPlayer::ifLoading(){
+    bool isNowLoaded = recurVideoPlayer::ifLoading();
+    // repeat the seek to the start point with exact timing
+    if(isNowLoaded && isOmx() && start != 0){ setPosition(start); }
+    return isNowLoaded;
+}
+
+bool videoPlayer::ifPlaying(){
+    if(!isOmx()){ return recurVideoPlayer::ifPlaying(); }
+    if(status != "PLAYING" || !clipTiming::isAtEnd(getPosition(), end, getTotalNumFrames())){ return false; }
+    status = "FINISHED";
+    pausePlayer();
+    return true;
+}
+
+float videoPlayer::getPosition(){
+    #ifdef TARGET_RASPBERRY_PI
+    if(isOmx()){ return clipTiming::position(omxPlayer.getMediaTime(), omxDuration()); }
+    #endif
+    return recurVideoPlayer::getPosition();
+}
+
+void videoPlayer::setPosition(float pos){
+    #ifdef TARGET_RASPBERRY_PI
+    if(isOmx()){
+        omxPlayer.engine.lock();
+        omxPlayer.engine.m_incr = pos * omxDuration() - omxPlayer.getMediaTime();
+        omxPlayer.engine.unlock();
+        return;
+    }
+    #endif
+    recurVideoPlayer::setPosition(pos);
 }
 
 int videoPlayer::getWidth(){
