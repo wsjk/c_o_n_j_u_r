@@ -161,6 +161,9 @@ void ofApp::detourUpdate(){
 
 void ofApp::drawCaptureAndPlayers(){
 
+    // a half faded clip lets what is behind it through, and the fbo still holds the last frame
+    if(isPlayerFaded(aPlayer) || isPlayerFaded(bPlayer) || isPlayerFaded(cPlayer)){ ofClear(0, 0, 0, 255); }
+
     drawPlayerIfPlayingOrPaused(cPlayer);
     drawPlayerIfPlayingOrPaused(bPlayer);
     drawPlayerIfPlayingOrPaused(aPlayer);
@@ -177,7 +180,7 @@ void ofApp::collectEffectInput(){
     effectInput.clear();
     for(videoPlayer* player : {&cPlayer, &bPlayer, &aPlayer}){
         if(isPlayerVisible(*player) && effectInput.size() < 2){
-            effectInput.insert(effectInput.begin(), player->getTexture());
+            effectInput.insert(effectInput.begin(), isPlayerFaded(*player) ? drawFadedPlayer(*player, fadedFbos[effectInput.size()]) : player->getTexture());
         }
     }
     if(capturePreview){ effectInput.insert(effectInput.begin(), videoGrabber.getTexture()); }
@@ -186,6 +189,22 @@ void ofApp::collectEffectInput(){
 
 bool ofApp::isPlayerVisible(videoPlayer& player){
     return player.alpha > 0 && ( player.status == "PLAYING" || player.status == "PAUSED" );
+}
+
+bool ofApp::isPlayerFaded(videoPlayer& player){
+    return isPlayerVisible(player) && player.alpha < 255;
+}
+
+// shaders know nothing about alpha, so they get a copy that is already faded to black
+ofTexture ofApp::drawFadedPlayer(videoPlayer& player, ofFbo& fadedFbo){
+    if(!fadedFbo.isAllocated()){ fadedFbo.allocate(ofGetWidth(), ofGetHeight(), GL_RGB); }
+    fadedFbo.begin();
+        ofClear(0, 0, 0, 255);
+        ofSetColor(255, 255, 255, player.alpha);
+        player.draw(0, 0, ofGetWidth(), ofGetHeight());
+        ofSetColor(255);
+    fadedFbo.end();
+    return fadedFbo.getTexture();
 }
 
 void ofApp::setupCapture(){
@@ -228,6 +247,7 @@ void ofApp::setFrameSizeFromFile(){
 void ofApp::drawPlayerIfPlayingOrPaused(videoPlayer& player){
 
     if (isPlayerVisible(player)){
+        ofSetColor(255, 255, 255, player.alpha);
         // Preserve aspect ratio
         if(player.isLoaded() && player.getHeight() > 0) {
             float videoAspect = player.getWidth() / (float)player.getHeight();
@@ -249,6 +269,7 @@ void ofApp::drawPlayerIfPlayingOrPaused(videoPlayer& player){
             // Fallback if dimensions aren't available
             player.draw(0, 0, ofGetWidth(), ofGetHeight());
         }
+        ofSetColor(255);
     }
 }
 
