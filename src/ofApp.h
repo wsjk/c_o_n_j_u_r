@@ -29,6 +29,8 @@ class ofApp : public ofBaseApp{
         void updateStatus(videoPlayer& player, string statusValue);
         void collectEffectInput();
         bool isPlayerVisible(videoPlayer& player);
+        bool isPlayerFaded(videoPlayer& player);
+        ofTexture drawFadedPlayer(videoPlayer& player, ofFbo& fadedFbo);
         void setupCapture();
 
     ofxOscReceiver receiver;
@@ -81,6 +83,7 @@ class ofApp : public ofBaseApp{
     ofFbo in_fbo;
     ofFbo out_fbo;
     ofFbo mix_fbo;
+    ofFbo fadedFbos[2]; // one for each clip a shader can take. only allocated once a clip fades
 
 
 };
