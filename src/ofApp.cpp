@@ -104,6 +104,8 @@ void ofApp::drawScreen(){
          }
     else{
         effectInput.clear();
+        // fbo is still the last shader's, which can be a smaller one
+        if(fbo.getWidth() != ofGetWidth() || fbo.getHeight() != ofGetHeight()){ fbo.allocate(ofGetWidth(), ofGetHeight(), GL_RGB); }
         fbo.begin();
         drawCaptureAndPlayers();
         fbo.end();
@@ -115,6 +117,12 @@ void ofApp::drawScreen(){
         out_fbo = fbo;
     }
 
+}
+
+// arguments: path, takes two inputs, number of params, scale. an older r_e_c_u_r sends no scale
+void ofApp::loadEffectShader(scaledShader& effectShader, ofxOscMessage& m){
+    effectShader.loadShaderFiles("/home/pi/r_e_c_u_r/Shaders/default.vert", m.getArgAsString(0));
+    effectShader.setScale(m.getNumArgs() > 3 ? m.getArgAsFloat(3) : 1);
 }
 
 ofFbo ofApp::applyEffectShaderChain(vector<ofTexture> effectInput){
@@ -152,6 +160,7 @@ void ofApp::detourUpdate(){
     else{out_fbo = mix_fbo;}
     if(thisDetour.is_recording){
         out_fbo.readToPixels(out_frame);
+        if(out_frame.getWidth() != ofGetWidth()){ out_frame.resize(ofGetWidth(), ofGetHeight()); }
         thisDetour.checkMemory();
         thisDetour.addFrame(out_frame); 
         }
@@ -379,13 +388,13 @@ void ofApp::receiveMessages(){
         }
         else if(m.getAddress() == "/shader/0/load"){
             ofLog() << "loading shader 0 now !!!!";
-            effectShader0.loadShaderFiles("/home/pi/r_e_c_u_r/Shaders/default.vert", m.getArgAsString(0));
+            loadEffectShader(effectShader0, m);
             }
         else if(m.getAddress() == "/shader/1/load"){
-            effectShader1.loadShaderFiles("/home/pi/r_e_c_u_r/Shaders/default.vert", m.getArgAsString(0));
+            loadEffectShader(effectShader1, m);
             }
         else if(m.getAddress() == "/shader/2/load"){
-            effectShader2.loadShaderFiles("/home/pi/r_e_c_u_r/Shaders/default.vert", m.getArgAsString(0));
+            loadEffectShader(effectShader2, m);
             }
         else if(m.getAddress() == "/shader/0/param"){
             effectShader0.shaderParams[m.getArgAsInt(0)] = m.getArgAsFloat(1);

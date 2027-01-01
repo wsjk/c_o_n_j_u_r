@@ -6,6 +6,7 @@
 #include "../src/clipTiming.h"
 #include "../src/frameStats.h"
 #include "../src/playbackSpeed.h"
+#include "../src/shaderScale.h"
 
 static void testEveryRecurSpeedIsAvailable(){
     std::vector<int> speeds = playbackSpeed::table();
@@ -79,7 +80,18 @@ static void testUnknownLengthNeverFinishes(){
     assert(!clipTiming::isAtEnd(0, 1, 0));
 }
 
+static void testShaderScale(){
+    assert(shaderScale::pixels(1280, 1) == 1280);
+    assert(shaderScale::pixels(1280, 0.75) == 960);
+    assert(shaderScale::pixels(720, 0.5) == 360);
+    assert(shaderScale::pixels(1280, 3) == 1280);
+    assert(shaderScale::pixels(1280, 0.01) == 320);
+    assert(shaderScale::pixels(1280, 0) == 1280);
+    assert(shaderScale::pixels(1280, NAN) == 1280);
+}
+
 int main(){
+    testShaderScale();
     testNtscClipReachesItsEnd();
     testUnknownLengthNeverFinishes();
     testSeeksLandOnTheNearestKeyframe();

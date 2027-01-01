@@ -9,6 +9,7 @@
 #include "detour.h"
 #include "conjur.h"
 #include "frameStats.h"
+#include "scaledShader.h"
 
 class ofApp : public ofBaseApp{
 	public:
@@ -24,6 +25,7 @@ class ofApp : public ofBaseApp{
         void sendFloatMessage(string address, float value);
         void sendStringMessage(string address, string value);
         void drawCaptureAndPlayers();
+        void loadEffectShader(scaledShader& effectShader, ofxOscMessage& m);
         ofFbo applyEffectShaderChain(vector<ofTexture> effectInput);
         void drawPlayerIfPlayingOrPaused(videoPlayer& player);
         void updateStatus(videoPlayer& player, string statusValue);
@@ -68,9 +70,9 @@ class ofApp : public ofBaseApp{
     void sendDetourMessage(int position, int start, int end, int size, float speed, float mix, bool memory_full );
     void detourUpdate();
     conjur mixShader;
-    conjur effectShader0;
-    conjur effectShader1;
-    conjur effectShader2;
+    scaledShader effectShader0;
+    scaledShader effectShader1;
+    scaledShader effectShader2;
     bool effectShader0active;
     bool effectShader1active;
     bool effectShader2active;
