@@ -14,6 +14,10 @@ class scaledShader : public conjur{
             int height = shaderScale::pixels(ofGetHeight(), scale);
             if(fbo.getWidth() != width || fbo.getHeight() != height){ fbo.allocate(width, height, GL_RGB); }
 
+            // reading the full picture for small copies of it is very slow, as each read is far from the last one
+            bool wantsSmallCopy = textures.size() > 0 && glGetUniformLocation(shader.getProgram(), "tex_small") >= 0;
+            if(wantsSmallCopy){ drawSmallCopy(textures[0]); }
+
             float now = getTime();
             fbo.begin();
                 shader.begin();
@@ -21,6 +25,7 @@ class scaledShader : public conjur{
                     setAltParams(textures, now);
                     shader.setUniform2f("u_resolution", width, height);
                     shader.setUniform2f("tres", width, height);
+                    if(wantsSmallCopy){ shader.setUniformTexture("tex_small", smallCopy.getTexture(), textures.size()); }
                     if(textures.size() > 0){ textures[0].draw(0, 0, width, height); }
                     else{ ofDrawRectangle(0, 0, width, height); }
                 shader.end();
@@ -30,4 +35,14 @@ class scaledShader : public conjur{
 
     private:
         float scale = 1;
+        ofFbo smallCopy; // only allocated once a shader asks for it
+
+        void drawSmallCopy(ofTexture& texture){
+            int width = ofGetWidth() / 4;
+            int height = ofGetHeight() / 4;
+            if(smallCopy.getWidth() != width || smallCopy.getHeight() != height){ smallCopy.allocate(width, height, GL_RGB); }
+            smallCopy.begin();
+                texture.draw(0, 0, width, height);
+            smallCopy.end();
+        }
 };
