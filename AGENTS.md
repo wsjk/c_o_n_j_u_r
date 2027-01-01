@@ -23,6 +23,7 @@ Raspberry Pi 3B. It has no UI. r_e_c_u_r starts it and controls it over OSC.
 | When a clip ends, where to seek | `src/clipTiming.h` |
 | Allowed speeds per backend | `src/playbackSpeed.h` |
 | Drawing heavy shaders smaller | `src/scaledShader.h`, `src/shaderScale.h`. The scale comes with `/shader/<0,1,2>/load` |
+| Quarter size copy of the first picture, for shaders that declare `uniform sampler2D tex_small` | `src/scaledShader.h` |
 | fps lines in the log | `src/frameStats.h` |
 | `recurVideoPlayer`, `captur`, `detour`, `conjur` (shader) classes | the `ofxVideoArtTools` addon, **not in this repo** |
 
